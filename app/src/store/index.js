@@ -66,34 +66,51 @@ export function ensureLogin() {
   return false;
 }
 
-/** 微信登录（小程序/公众号）：真实项目需先 wx.login 拿 code 换 openid */
-export async function wechatLogin() {
+function getWechatLoginPayload() {
   return new Promise((resolve, reject) => {
     // #ifdef MP-WEIXIN
     uni.login({
       provider: 'weixin',
-      success: async (res) => {
-        try {
-          // 演示环境用 code 作为 openid 占位；生产必须由后端调用微信接口换取
-          const data = await api.wechatLogin({
-            openid: `wx_${res.code}`,
-            channel: 'miniprogram',
-            nickname: '微信用户',
-          });
-          applyLogin(data);
-          resolve(data);
-        } catch (err) {
-          reject(err);
+      success: (res) => {
+        if (!res.code) {
+          reject(new Error('未能获取微信登录凭证'));
+          return;
         }
+        // mockKey 只在后端 WX_LOGIN_MODE=mock 时用于稳定生成演示身份，真实模式会被忽略
+        let mockKey = '';
+        try {
+          mockKey = uni.getStorageSync('water_wx_mock_key') || '';
+          if (!mockKey) {
+            mockKey = `mp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            uni.setStorageSync('water_wx_mock_key', mockKey);
+          }
+        } catch (e) {
+          mockKey = '';
+        }
+        resolve({ code: res.code, mockKey, channel: 'miniprogram' });
       },
-      fail: reject,
+      fail: () => reject(new Error('微信登录已取消或失败')),
     });
     return;
     // #endif
     // #ifndef MP-WEIXIN
-    reject(new Error('当前端不支持微信一键登录'));
+    reject(new Error('当前端不支持微信登录'));
     // #endif
   });
+}
+
+/** 微信登录（小程序）：先 uni.login 拿一次性 code，后端再换 openid */
+export async function wechatLogin() {
+  const payload = await getWechatLoginPayload();
+  const data = await api.wechatLogin({ ...payload, nickname: '微信用户' });
+  applyLogin(data);
+  return data;
+}
+
+/** 已登录账号绑定当前微信，供小程序内使用微信支付时获取 openid */
+export async function bindWechat() {
+  const payload = await getWechatLoginPayload();
+  return api.bindWechat(payload);
 }
 
 export { getChannel };

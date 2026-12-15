@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
   -- 注册来源：app | miniprogram | h5 | web，用于多端运营分析
   channel       TEXT    NOT NULL DEFAULT 'h5',
   openid        TEXT,                                -- 微信 openid（小程序/公众号）
+  -- 修改密码/重置密码后递增，使此前签发的令牌立即失效
+  token_version INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_users_openid ON users(openid);
@@ -105,6 +107,20 @@ CREATE TABLE IF NOT EXISTS orders (
   address_text    TEXT    NOT NULL,
   remark          TEXT    NOT NULL DEFAULT '',
   channel         TEXT    NOT NULL DEFAULT 'h5',
+  -- 支付渠道：mock | wechat；微信支付成功后的交易号用于对账与退款
+  paid_via        TEXT    NOT NULL DEFAULT '',
+  transaction_id  TEXT,
+  -- 待支付订单的支付截止时间（UTC，YYYY-MM-DD HH:MM:SS），超时由任务自动关闭
+  expire_at       TEXT,
+  cancel_reason   TEXT    NOT NULL DEFAULT '',
+  -- 退款状态：''（无）| requested | processing | refunded | rejected | failed
+  refund_status   TEXT    NOT NULL DEFAULT '',
+  refund_amount   INTEGER NOT NULL DEFAULT 0,
+  refund_reason   TEXT    NOT NULL DEFAULT '',
+  refund_reject_reason TEXT NOT NULL DEFAULT '',
+  refund_id       TEXT,
+  refund_requested_at TEXT,
+  refunded_at     TEXT,
   paid_at         TEXT,
   shipped_at      TEXT,
   completed_at    TEXT,
@@ -147,3 +163,31 @@ CREATE TABLE IF NOT EXISTS job_runs (
   created_at TEXT    NOT NULL DEFAULT (datetime('now')),
   UNIQUE(job_name, run_date)
 );
+
+-- 短信/邮箱验证码：只存 HMAC 摘要，一次性使用并限制尝试次数
+CREATE TABLE IF NOT EXISTS verification_codes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone       TEXT    NOT NULL,
+  purpose     TEXT    NOT NULL,              -- register | reset_password | login
+  code_hash   TEXT    NOT NULL,
+  expires_at  INTEGER NOT NULL,              -- Unix 毫秒时间戳
+  attempts    INTEGER NOT NULL DEFAULT 0,
+  consumed_at INTEGER,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_verify_lookup ON verification_codes(phone, purpose, created_at);
+
+-- 运营后台操作审计，后台写操作统一留痕
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER,
+  actor_name  TEXT    NOT NULL DEFAULT '',
+  actor_role  TEXT    NOT NULL DEFAULT '',
+  action      TEXT    NOT NULL,
+  target_type TEXT    NOT NULL DEFAULT '',
+  target_id   TEXT    NOT NULL DEFAULT '',
+  detail      TEXT    NOT NULL DEFAULT '{}',
+  ip          TEXT    NOT NULL DEFAULT '',
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_logs(created_at);

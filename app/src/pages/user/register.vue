@@ -12,6 +12,13 @@
         <input v-model="phone" class="field__input" type="number" maxlength="11" placeholder="请输入手机号" />
       </view>
       <view class="field">
+        <text class="field__label">验证码</text>
+        <input v-model="code" class="field__input" type="number" maxlength="6" placeholder="6 位短信验证码" />
+        <text class="send-code" :class="{ 'send-code--disabled': countdown > 0 || sending }" @tap="sendCode">
+          {{ sending ? '发送中…' : countdown > 0 ? `${countdown}s` : '获取验证码' }}
+        </text>
+      </view>
+      <view class="field">
         <text class="field__label">昵称</text>
         <input v-model="nickname" class="field__input" maxlength="24" placeholder="选填，默认自动生成" />
       </view>
@@ -49,6 +56,10 @@ export default {
       password: '',
       password2: '',
       submitting: false,
+      code: '',
+      countdown: 0,
+      sending: false,
+      _timer: null,
     };
   },
   methods: {
@@ -57,6 +68,32 @@ export default {
       if (this.password.length < 6) return '密码至少 6 位';
       if (this.password !== this.password2) return '两次输入的密码不一致';
       return null;
+    },
+    async sendCode() {
+      if (this.countdown > 0 || this.sending) return;
+      if (!/^1[3-9]\d{9}$/.test(this.phone)) {
+        uni.showToast({ title: '请输入有效的手机号', icon: 'none' });
+        return;
+      }
+      this.sending = true;
+      try {
+        const result = await api.sendCode({ phone: this.phone, purpose: 'register' });
+        this.countdown = result.resendAfterSeconds || 60;
+        if (result.debugCode) this.code = result.debugCode;
+        uni.showToast({
+          title: result.debugCode ? '开发模式验证码已自动填入' : '验证码已发送',
+          icon: 'none',
+        });
+        clearInterval(this._timer);
+        this._timer = setInterval(() => {
+          this.countdown -= 1;
+          if (this.countdown <= 0) clearInterval(this._timer);
+        }, 1000);
+      } catch (e) {
+        /* 已提示 */
+      } finally {
+        this.sending = false;
+      }
     },
     async doRegister() {
       if (this.submitting) return;
@@ -71,6 +108,7 @@ export default {
           phone: this.phone,
           password: this.password,
           nickname: this.nickname.trim() || undefined,
+          code: this.code.trim(),
           channel: uni.getStorageSync('channel') || 'h5',
         });
         applyLogin(data);
@@ -89,6 +127,9 @@ export default {
     goLogin() {
       uni.navigateBack();
     },
+  },
+  beforeUnmount() {
+    clearInterval(this._timer);
   },
 };
 </script>
@@ -136,6 +177,18 @@ export default {
 .field__input {
   flex: 1;
   font-size: 28rpx;
+}
+
+.send-code {
+  padding-left: 16rpx;
+  font-size: 24rpx;
+  color: #0284c7;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.send-code--disabled {
+  color: #94a3b8;
 }
 
 .submit {

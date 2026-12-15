@@ -7,7 +7,7 @@
  */
 const URL_TARGET = process.argv[2] || 'http://localhost:5173/';
 const WIDTH = Number(process.argv[3] || 390);
-const CDP = 'http://localhost:9222';
+const CDP = process.env.CDP_URL || 'http://localhost:9222';
 
 async function getTarget() {
   const res = await fetch(`${CDP}/json/new?${encodeURIComponent('about:blank')}`, { method: 'PUT' });

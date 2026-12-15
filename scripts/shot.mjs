@@ -10,7 +10,7 @@ const OUT = process.argv[3] || '/tmp/shot.png';
 const WIDTH = Number(process.argv[4] || 390);
 const HEIGHT = Number(process.argv[5] || 844);
 const FULL_PAGE = process.argv[6] === 'full';
-const CDP = 'http://localhost:9222';
+const CDP = process.env.CDP_URL || 'http://localhost:9222';
 
 import fs from 'node:fs';
 

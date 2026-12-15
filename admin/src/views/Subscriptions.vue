@@ -9,7 +9,7 @@
       </select>
       <button class="btn" @click="reload">查询</button>
       <div style="flex: 1"></div>
-      <button class="btn btn--primary" :disabled="running" @click="runJob">
+      <button v-if="canWrite" class="btn btn--primary" :disabled="running" @click="runJob">
         {{ running ? '执行中…' : '手动执行订阅跑批' }}
       </button>
     </div>
@@ -68,6 +68,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { adminApi } from '../api.js';
 import { showToast, showError } from '../toast.js';
+import { hasPermission } from '../permissions.js';
 
 export default {
   setup() {
@@ -77,6 +78,7 @@ export default {
     const pageSize = 10;
     const status = ref('all');
     const running = ref(false);
+    const canWrite = hasPermission('subscriptions:write');
 
     const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 
@@ -119,7 +121,7 @@ export default {
 
     onMounted(load);
 
-    return { list, total, page, status, running, totalPages, load, reload, goPage, runJob, cycleText, statusText, statusClass };
+    return { list, total, page, status, running, canWrite, totalPages, load, reload, goPage, runJob, cycleText, statusText, statusClass };
   },
 };
 </script>

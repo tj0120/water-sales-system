@@ -4,7 +4,7 @@
       <div class="login__head">
         <div class="login__logo">💧</div>
         <h2>清泉功能水 · 运营后台</h2>
-        <p>请使用管理员账号登录</p>
+        <p>请使用管理员 / 运营 / 只读审计账号登录</p>
       </div>
 
       <div class="form-row">
@@ -51,12 +51,14 @@ export default {
       loading.value = true;
       try {
         const data = await adminApi.login({ phone: phone.value, password: password.value });
-        if (data.user.role !== 'admin') {
-          error.value = '该账号不是管理员，无法进入后台';
+        if (!['admin', 'operator', 'viewer'].includes(data.user.role)) {
+          error.value = '该账号不是后台工作人员，无法进入后台';
           return;
         }
         setToken(data.token);
         localStorage.setItem('admin_name', data.user.nickname || '管理员');
+        localStorage.setItem('admin_role', data.user.role);
+        localStorage.setItem('admin_user_id', String(data.user.id));
         router.push('/');
       } catch (e) {
         error.value = e.message || '登录失败';

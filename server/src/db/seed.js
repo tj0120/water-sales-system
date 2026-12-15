@@ -207,6 +207,13 @@ export function seed({ force = false } = {}) {
       insertUser.run('13900000000', '样例用户', hashPassword('123456'), 'customer', 'h5').lastInsertRowid,
     );
   }
+  // 后台角色细分演示账号：运营（商品/订单/订阅）与只读审计
+  if (!findUser.get('13700000000')?.id) {
+    insertUser.run('13700000000', '运营专员', hashPassword('operator123'), 'operator', 'web');
+  }
+  if (!findUser.get('13600000000')?.id) {
+    insertUser.run('13600000000', '只读审计', hashPassword('viewer123'), 'viewer', 'web');
+  }
 
   // 演示地址
   const hasAddr = db.prepare('SELECT COUNT(*) AS c FROM addresses WHERE user_id = ?').get(customerId).c;
@@ -241,6 +248,8 @@ export function seed({ force = false } = {}) {
     accounts: {
       admin: { phone: '13800000000', password: 'admin123' },
       customer: { phone: '13900000000', password: '123456' },
+      operator: { phone: '13700000000', password: 'operator123' },
+      viewer: { phone: '13600000000', password: 'viewer123' },
     },
   };
 }

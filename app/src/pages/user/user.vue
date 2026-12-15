@@ -76,7 +76,7 @@
     <view v-if="store.isLogin" class="logout" @tap="doLogout">退出登录</view>
 
     <view class="version">
-      清泉功能水 v1.0.0 · 演示环境
+      清泉功能水 v1.0.0
       <view class="version__tip">功能水为普通食品，不能替代药物治疗</view>
     </view>
   </view>
@@ -167,7 +167,7 @@ export default {
     showAbout() {
       uni.showModal({
         title: '关于本系统',
-        content: '清泉功能水互联网销售系统，包含 App、微信小程序、公众号 H5 与网页端，后端使用 Node.js 提供接口。当前为演示环境，支付为模拟流程。',
+        content: '清泉功能水互联网销售系统，包含 App、微信小程序、公众号 H5 与网页端，后端使用 Node.js 提供接口。支付与登录方式由部署配置决定。',
         showCancel: false,
       });
     },

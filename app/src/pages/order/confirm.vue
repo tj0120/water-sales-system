@@ -108,6 +108,7 @@ export default {
     async load() {
       this.loading = true;
       try {
+        let preview;
         if (this.mode === 'direct') {
           const cached = uni.getStorageSync('buy_now_item');
           if (!cached) {
@@ -115,42 +116,29 @@ export default {
             setTimeout(() => uni.navigateBack(), 800);
             return;
           }
-          const product = await api.getProduct(cached.productId);
-          this.items = [
-            {
-              productId: product.id,
-              name: product.name,
-              spec: product.spec,
-              coverImage: product.coverImage,
-              price: product.price,
-              quantity: cached.quantity,
-            },
-          ];
-          this.totalAmount = product.price * cached.quantity;
-          this.shippingFee = this.totalAmount >= 7900 ? 0 : 800;
-          this.payAmount = this.totalAmount + this.shippingFee;
-          const addresses = await api.getAddresses();
-          this.address = addresses.find((a) => a.isDefault) || addresses[0] || null;
-          this.pickedAddressId = this.address?.id || null;
+          preview = await api.previewOrder({
+            items: [{ productId: cached.productId, quantity: cached.quantity }],
+          });
         } else {
-          const preview = await api.getOrderPreview();
-          this.items = preview.items;
-          this.totalAmount = preview.totalAmount;
-          this.shippingFee = preview.shippingFee;
-          this.payAmount = preview.payAmount;
-          // 优先使用用户刚选的地址
-          const pickedId = uni.getStorageSync('picked_address_id');
-          const addresses = await api.getAddresses();
-          this.address =
-            addresses.find((a) => a.id === pickedId) ||
-            (preview.defaultAddress
-              ? addresses.find((a) => a.id === preview.defaultAddress.id)
-              : null) ||
-            addresses.find((a) => a.isDefault) ||
-            addresses[0] ||
-            null;
-          this.pickedAddressId = this.address?.id || null;
+          preview = await api.previewOrder();
         }
+        this.items = preview.items;
+        this.totalAmount = preview.totalAmount;
+        this.shippingFee = preview.shippingFee;
+        this.payAmount = preview.payAmount;
+        if (preview.invalidCount > 0) {
+          uni.showToast({ title: '有商品已下架或库存不足，请先调整', icon: 'none' });
+        }
+        // 优先使用用户刚选的地址，其次是服务端默认地址
+        const pickedId = uni.getStorageSync('picked_address_id');
+        const addresses = await api.getAddresses();
+        this.address =
+          addresses.find((a) => a.id === pickedId) ||
+          (preview.defaultAddress ? addresses.find((a) => a.id === preview.defaultAddress.id) : null) ||
+          addresses.find((a) => a.isDefault) ||
+          addresses[0] ||
+          null;
+        this.pickedAddressId = this.address?.id || null;
       } catch (e) {
         /* 已提示 */
       } finally {

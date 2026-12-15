@@ -8,7 +8,7 @@ import fs from 'node:fs';
 const BASE = process.argv[2] || 'http://localhost:3100';
 const OUT = process.argv[3] || '/tmp/admin-dash.png';
 const ROUTE = process.argv[4] || '/';
-const CDP = 'http://localhost:9222';
+const CDP = process.env.CDP_URL || 'http://localhost:9222';
 
 async function getTarget() {
   const res = await fetch(`${CDP}/json/new?${encodeURIComponent('about:blank')}`, { method: 'PUT' });
@@ -71,6 +71,8 @@ async function main() {
   const loginBody = await loginRes.json();
   if (!loginBody?.success) throw new Error('管理员登录失败');
   const token = loginBody.data.token;
+  const role = loginBody.data.user.role;
+  const userId = loginBody.data.user.id;
   console.log(`管理员登录成功: ${loginBody.data.user.nickname}`);
 
   const target = await getTarget();
@@ -92,6 +94,8 @@ async function main() {
     expression: `
       localStorage.setItem('admin_token', ${JSON.stringify(token)});
       localStorage.setItem('admin_name', '运营管理员');
+      localStorage.setItem('admin_role', ${JSON.stringify(role)});
+      localStorage.setItem('admin_user_id', ${JSON.stringify(String(userId))});
       location.hash = '#${ROUTE}';
       location.reload();
     `,

@@ -37,7 +37,14 @@ export function validateSubscribeInput({ productId, quantity, cycle, addressId, 
   if (!Number.isInteger(qty) || qty <= 0 || qty > 99) throw badRequest('订阅数量需为 1-99 之间的整数');
   const pid = Number(productId);
   if (!Number.isInteger(pid) || pid <= 0) throw badRequest('商品参数错误');
-  if (startDate && !DATE_RE.test(startDate)) throw badRequest('开始日期格式应为 YYYY-MM-DD');
+  if (startDate) {
+    if (!DATE_RE.test(startDate)) throw badRequest('开始日期格式应为 YYYY-MM-DD');
+    const [y, m, d] = String(startDate).split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+      throw badRequest('开始日期不是有效日期');
+    }
+  }
   return { productId: pid, quantity: qty, cycle, addressId: Number(addressId), startDate };
 }
 
@@ -49,6 +56,9 @@ export function createSubscription(userId, input) {
     if (!product) throw notFound('商品不存在');
     if (product.status !== 'on') throw badRequest('商品已下架，暂不支持订阅');
     if (!product.subscribable) throw badRequest('该商品不支持定期配送');
+    if (product.stock < quantity) {
+      throw badRequest(`库存不足，当前仅剩 ${product.stock} 件`);
+    }
     const address = tx
       .prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?')
       .get(addressId, userId);

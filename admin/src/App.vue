@@ -35,7 +35,7 @@
       <header class="topbar">
         <h1 class="topbar__title">{{ $route.meta.title || '' }}</h1>
         <div class="topbar__right">
-          <span class="topbar__user">{{ userName }}</span>
+          <span class="topbar__user">{{ userName }} · {{ roleText }}</span>
           <button class="btn btn--sm" @click="logout">退出</button>
         </div>
       </header>
@@ -54,32 +54,60 @@
 <script>
 import { reactive, computed, ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { adminApi, setToken } from './api.js';
+import { adminApi, setToken, getToken } from './api.js';
 import { toast } from './toast.js';
+import { getAdminRole, hasPermission, roleLabel } from './permissions.js';
 
 export default {
   setup() {
     const route = useRoute();
     const router = useRouter();
     const userName = ref(localStorage.getItem('admin_name') || '管理员');
+    const role = ref(getAdminRole());
 
-    const menus = [
-      { path: '/', label: '数据看板', icon: '▦' },
-      { path: '/products', label: '商品管理', icon: '□' },
-      { path: '/orders', label: '订单管理', icon: '≡' },
-      { path: '/subscriptions', label: '订阅管理', icon: '↻' },
-      { path: '/users', label: '用户管理', icon: '◎' },
+    const allMenus = [
+      { path: '/', label: '数据看板', icon: '▦', permission: 'dashboard:read' },
+      { path: '/products', label: '商品管理', icon: '□', permission: 'products:read' },
+      { path: '/orders', label: '订单管理', icon: '≡', permission: 'orders:read' },
+      { path: '/subscriptions', label: '订阅管理', icon: '↻', permission: 'subscriptions:read' },
+      { path: '/users', label: '用户管理', icon: '◎', permission: 'users:read' },
+      { path: '/audit', label: '操作审计', icon: '⌘', permission: 'audit:read' },
     ];
+    const menus = computed(() => allMenus.filter((item) => hasPermission(item.permission, role.value)));
+    const roleText = computed(() => roleLabel(role.value));
 
     const isLoginPage = computed(() => route.path === '/login');
 
     function logout() {
       setToken('');
       localStorage.removeItem('admin_name');
+      localStorage.removeItem('admin_role');
+      localStorage.removeItem('admin_user_id');
       router.push('/login');
     }
 
-    return { menus, isLoginPage, userName, logout, toast };
+    onMounted(async () => {
+      if (route.path === '/login' || !getToken()) return;
+      try {
+        const me = await adminApi.me();
+        if (!['admin', 'operator', 'viewer'].includes(me.role)) {
+          logout();
+          return;
+        }
+        userName.value = me.nickname || '后台用户';
+        role.value = me.role;
+        localStorage.setItem('admin_name', userName.value);
+        localStorage.setItem('admin_role', me.role);
+        localStorage.setItem('admin_user_id', String(me.id));
+        if (route.meta.permission && !hasPermission(route.meta.permission, me.role)) {
+          router.replace('/');
+        }
+      } catch {
+        /* 401 已由 api.js 处理跳转 */
+      }
+    });
+
+    return { menus, isLoginPage, userName, roleText, logout, toast };
   },
 };
 </script>

@@ -19,7 +19,9 @@
     "build:app": "npm --prefix app run build:app",
     "build:admin": "npm --prefix admin run build",
     "build:all": "npm run build:admin && npm run build:h5",
-    "test": "node scripts/smoke-test.mjs",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test server/test/*.test.mjs",
+    "test:e2e": "node scripts/smoke-test.mjs && node scripts/feature-test.mjs",
     "assets": "node scripts/gen-assets.mjs"
   },
   "keywords": [

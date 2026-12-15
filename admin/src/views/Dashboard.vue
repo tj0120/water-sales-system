@@ -25,6 +25,11 @@
           <div class="card__value">{{ data.pendingShipment }}</div>
           <div class="card__foot">需及时处理</div>
         </div>
+        <div class="card" :class="{ 'card--warn': data.pendingRefundCount > 0 }">
+          <div class="card__label">待处理退款</div>
+          <div class="card__value">{{ data.pendingRefundCount ?? 0 }}</div>
+          <div class="card__foot">退款申请 / 失败待重试</div>
+        </div>
         <div class="card">
           <div class="card__label">注册用户</div>
           <div class="card__value">{{ data.userCount }}</div>
@@ -163,8 +168,8 @@ export default {
 <style scoped>
 .cards {
   display: grid;
-  /* 6 张指标卡固定三列两行，避免 auto-fit 出现 5+1 的断行 */
-  grid-template-columns: repeat(3, 1fr);
+  /* 指标卡固定四列，宽屏 7 张排成 4+3，窄屏自动降为两列 */
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   margin-bottom: 22px;
 }

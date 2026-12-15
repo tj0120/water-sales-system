@@ -76,6 +76,11 @@ export const adminApi = {
     return request(`/api/admin/orders${qs ? `?${qs}` : ''}`);
   },
   shipOrder: (id) => request(`/api/admin/orders/${id}/ship`, { method: 'POST' }),
+  approveRefund: (id) => request(`/api/admin/orders/${id}/refund/approve`, { method: 'POST' }),
+  retryRefund: (id) => request(`/api/admin/orders/${id}/refund/retry`, { method: 'POST' }),
+  rejectRefund: (id, reason) =>
+    request(`/api/admin/orders/${id}/refund/reject`, { method: 'POST', data: { reason } }),
+  expireOrders: () => request('/api/admin/orders/expire-now', { method: 'POST', data: {} }),
 
   subscriptions: (params = {}) => {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
@@ -86,6 +91,13 @@ export const adminApi = {
     return request(`/api/admin/users${qs ? `?${qs}` : ''}`);
   },
   setUserStatus: (id, status) => request(`/api/admin/users/${id}/status`, { method: 'POST', data: { status } }),
+  setUserRole: (id, role) => request(`/api/admin/users/${id}/role`, { method: 'POST', data: { role } }),
+
+  uploadImage: (dataUrl) => request('/api/admin/uploads/image', { method: 'POST', data: { dataUrl } }),
+  auditLogs: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
+    return request(`/api/admin/audit-logs${qs ? `?${qs}` : ''}`);
+  },
 
   runSubscriptions: () => request('/api/jobs/run-subscriptions', { method: 'POST' }),
 };

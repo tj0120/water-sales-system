@@ -25,7 +25,7 @@
             placeholder="请输入 11 位手机号"
           />
         </view>
-        <view class="field">
+        <view v-if="loginMode === 'password'" class="field">
           <text class="field__label">密码</text>
           <input
             v-model="password"
@@ -37,6 +37,13 @@
             {{ showPassword ? '隐藏' : '显示' }}
           </text>
         </view>
+        <view v-else class="field">
+          <text class="field__label">验证码</text>
+          <input v-model="code" class="field__input" type="number" maxlength="6" placeholder="6 位短信验证码" />
+          <text class="send-code" :class="{ 'send-code--disabled': countdown > 0 || sending }" @tap="sendLoginCode">
+            {{ sending ? '发送中…' : countdown > 0 ? `${countdown}s` : '获取验证码' }}
+          </text>
+        </view>
 
         <view class="w-btn submit" :class="{ 'w-btn--disabled': submitting }" @tap="doLogin">
           {{ submitting ? '登录中…' : '登录' }}
@@ -44,6 +51,8 @@
 
         <view class="links">
           <text class="link" @tap="goRegister">注册新账号</text>
+          <text class="link" @tap="goReset">忘记密码</text>
+          <text class="link" @tap="toggleMode">{{ loginMode === 'password' ? '验证码登录' : '密码登录' }}</text>
           <text class="link link--muted" @tap="fillDemo">填入演示账号</text>
         </view>
       </view>
@@ -81,6 +90,11 @@ export default {
       submitting: false,
       editMode: false,
       nickname: '',
+      loginMode: 'password',
+      code: '',
+      countdown: 0,
+      sending: false,
+      _timer: null,
     };
   },
   onLoad(options) {
@@ -103,12 +117,44 @@ export default {
   methods: {
     validate() {
       if (!/^1[3-9]\d{9}$/.test(this.phone)) return '请输入有效的手机号';
-      if (!this.password) return '请输入密码';
+      if (this.loginMode === 'password' && !this.password) return '请输入密码';
+      if (this.loginMode === 'code' && !/^\d{6}$/.test(this.code)) return '请输入 6 位验证码';
       return null;
     },
     fillDemo() {
+      this.loginMode = 'password';
       this.phone = '13900000000';
       this.password = '123456';
+    },
+    toggleMode() {
+      this.loginMode = this.loginMode === 'password' ? 'code' : 'password';
+      this.code = '';
+    },
+    async sendLoginCode() {
+      if (this.countdown > 0 || this.sending) return;
+      if (!/^1[3-9]\d{9}$/.test(this.phone)) {
+        uni.showToast({ title: '请输入有效的手机号', icon: 'none' });
+        return;
+      }
+      this.sending = true;
+      try {
+        const result = await api.sendCode({ phone: this.phone, purpose: 'login' });
+        this.countdown = result.resendAfterSeconds || 60;
+        if (result.debugCode) this.code = result.debugCode;
+        uni.showToast({
+          title: result.debugCode ? '开发模式验证码已自动填入' : '验证码已发送',
+          icon: 'none',
+        });
+        clearInterval(this._timer);
+        this._timer = setInterval(() => {
+          this.countdown -= 1;
+          if (this.countdown <= 0) clearInterval(this._timer);
+        }, 1000);
+      } catch (e) {
+        /* 已提示 */
+      } finally {
+        this.sending = false;
+      }
     },
     async doLogin() {
       if (this.submitting) return;
@@ -119,7 +165,10 @@ export default {
       }
       this.submitting = true;
       try {
-        const data = await api.login({ phone: this.phone, password: this.password });
+        const data =
+          this.loginMode === 'password'
+            ? await api.login({ phone: this.phone, password: this.password })
+            : await api.loginByCode({ phone: this.phone, code: this.code });
         applyLogin(data);
         uni.showToast({ title: '登录成功', icon: 'success' });
         setTimeout(() => {
@@ -152,6 +201,9 @@ export default {
     goRegister() {
       uni.navigateTo({ url: '/pages/user/register' });
     },
+    goReset() {
+      uni.navigateTo({ url: '/pages/user/reset-password' });
+    },
     async saveNickname() {
       const name = this.nickname.trim();
       if (!name) {
@@ -168,6 +220,9 @@ export default {
         /* 已提示 */
       }
     },
+  },
+  beforeUnmount() {
+    clearInterval(this._timer);
   },
 };
 </script>
@@ -234,7 +289,9 @@ export default {
 
 .links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 12rpx 0;
   margin-top: 26rpx;
 }
 
@@ -244,6 +301,18 @@ export default {
 }
 
 .link--muted {
+  color: #94a3b8;
+}
+
+.send-code {
+  padding-left: 16rpx;
+  font-size: 24rpx;
+  color: #0284c7;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.send-code--disabled {
   color: #94a3b8;
 }
 

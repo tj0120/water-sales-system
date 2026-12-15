@@ -55,6 +55,10 @@
       "style": { "navigationBarTitleText": "注册" }
     },
     {
+      "path": "pages/user/reset-password",
+      "style": { "navigationBarTitleText": "找回密码" }
+    },
+    {
       "path": "pages/user/address",
       "style": { "navigationBarTitleText": "收货地址" }
     },

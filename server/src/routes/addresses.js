@@ -127,7 +127,7 @@ router.post(
     const db = getDb();
     const id = Number(req.params.id);
     const existing = db
-      .prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?')
+      .prepare('SELECT id, is_default FROM addresses WHERE id = ? AND user_id = ?')
       .get(id, req.user.id);
     if (!existing) throw notFound('地址不存在');
     transaction((tx) => {
@@ -151,10 +151,19 @@ router.delete(
     if (!existing) throw notFound('地址不存在');
     // 被活跃订阅引用的地址不允许删除，否则自动配送会失效
     const used = db
-      .prepare("SELECT COUNT(*) AS c FROM subscriptions WHERE address_id = ? AND status = 'active'")
+      .prepare("SELECT COUNT(*) AS c FROM subscriptions WHERE address_id = ? AND status IN ('active','paused')")
       .get(id).c;
-    if (used > 0) throw badRequest('该地址正在被订阅计划使用，请先修改订阅地址');
-    db.prepare('DELETE FROM addresses WHERE id = ? AND user_id = ?').run(id, req.user.id);
+    if (used > 0) throw badRequest('该地址正在被订阅计划使用（含已暂停），请先取消订阅或更换地址');
+    transaction((tx) => {
+      tx.prepare('DELETE FROM addresses WHERE id = ? AND user_id = ?').run(id, req.user.id);
+      // 删除默认地址后，把剩余地址中最新的一条自动设为默认，避免结算页无默认地址
+      if (existing.is_default) {
+        const next = tx
+          .prepare('SELECT id FROM addresses WHERE user_id = ? ORDER BY id DESC LIMIT 1')
+          .get(req.user.id);
+        if (next) tx.prepare('UPDATE addresses SET is_default = 1 WHERE id = ?').run(next.id);
+      }
+    });
     ok(res, { deleted: true });
   }),
 );

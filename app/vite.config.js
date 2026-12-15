@@ -15,6 +15,7 @@ export default defineConfig({
       // H5 开发时把接口与静态资源代理到本地后端，避免跨域
       '/api': { target: 'http://localhost:3100', changeOrigin: true },
       '/static': { target: 'http://localhost:3100', changeOrigin: true },
+      '/uploads': { target: 'http://localhost:3100', changeOrigin: true },
     },
   },
 });

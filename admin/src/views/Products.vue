@@ -9,7 +9,7 @@
       </select>
       <button class="btn" @click="reload">查询</button>
       <div style="flex: 1"></div>
-      <button class="btn btn--primary" @click="openCreate">+ 新增商品</button>
+      <button v-if="canWrite" class="btn btn--primary" @click="openCreate">+ 新增商品</button>
     </div>
 
     <div class="table-wrap">
@@ -55,11 +55,14 @@
               </span>
             </td>
             <td>
-              <button class="btn btn--sm" @click="openEdit(p)">编辑</button>
-              <button class="btn btn--sm" style="margin-left: 6px" @click="openStock(p)">调库存</button>
-              <button class="btn btn--sm btn--danger" style="margin-left: 6px" @click="toggleShelf(p)">
-                {{ p.status === 'on' ? '下架' : '上架' }}
-              </button>
+              <template v-if="canWrite">
+                <button class="btn btn--sm" @click="openEdit(p)">编辑</button>
+                <button class="btn btn--sm" style="margin-left: 6px" @click="openStock(p)">调库存</button>
+                <button class="btn btn--sm btn--danger" style="margin-left: 6px" @click="toggleShelf(p)">
+                  {{ p.status === 'on' ? '下架' : '上架' }}
+                </button>
+              </template>
+              <span v-else class="readonly">只读</span>
             </td>
           </tr>
           <tr v-if="!list.length">
@@ -114,7 +117,13 @@
         <div class="form-grid">
           <div class="form-row">
             <label>库存</label>
-            <input v-model.number="form.stock" class="input" type="number" />
+            <input
+              v-model.number="form.stock"
+              class="input"
+              type="number"
+              :disabled="!!editing.id"
+              :title="editing.id ? '编辑时不能改库存，请关闭后使用“调库存”' : ''"
+            />
           </div>
           <div class="form-row">
             <label>排序（越小越靠前）</label>
@@ -128,6 +137,16 @@
         <div class="form-row">
           <label>封面图路径</label>
           <input v-model="form.coverImage" class="input" placeholder="/static/product-electrolyte.svg" />
+          <div class="upload-row">
+            <input
+              class="file-input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              :disabled="uploading"
+              @change="onPickImage"
+            />
+            <span class="upload-tip">{{ uploading ? '图片上传中…' : '或选择本地图片上传（PNG/JPEG/WebP/GIF，≤2MB）' }}</span>
+          </div>
         </div>
         <div class="form-row">
           <label>商品说明</label>
@@ -178,6 +197,7 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { adminApi, yuan } from '../api.js';
 import { showToast, showError } from '../toast.js';
+import { hasPermission } from '../permissions.js';
 
 export default {
   setup() {
@@ -188,6 +208,7 @@ export default {
     const pageSize = 10;
     const keyword = ref('');
     const status = ref('');
+    const canWrite = computed(() => hasPermission('products:write'));
 
     const editing = ref(null);
     const saving = ref(false);
@@ -209,6 +230,7 @@ export default {
 
     const stockTarget = ref(null);
     const stockDelta = ref(null);
+    const uploading = ref(false);
 
     const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 
@@ -303,6 +325,7 @@ export default {
           .filter(Boolean),
         images: [form.coverImage],
       };
+      if (editing.value.id) delete payload.stock;
       try {
         if (editing.value.id) {
           await adminApi.updateProduct(editing.value.id, payload);
@@ -352,6 +375,37 @@ export default {
       }
     }
 
+    function readAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('读取图片失败'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function onPickImage(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('图片不能超过 2MB', true);
+        event.target.value = '';
+        return;
+      }
+      uploading.value = true;
+      try {
+        const dataUrl = await readAsDataUrl(file);
+        const result = await adminApi.uploadImage(dataUrl);
+        form.coverImage = result.url;
+        showToast('图片已上传');
+      } catch (e) {
+        showError(e);
+      } finally {
+        uploading.value = false;
+        event.target.value = '';
+      }
+    }
+
     onMounted(() => {
       loadCategories();
       load();
@@ -372,6 +426,9 @@ export default {
       tagsText,
       stockTarget,
       stockDelta,
+      uploading,
+      canWrite,
+      onPickImage,
       totalPages,
       load,
       reload,
@@ -429,5 +486,27 @@ export default {
 .stock-low {
   color: #ef4444;
   font-weight: 700;
+}
+
+.upload-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.file-input {
+  max-width: 190px;
+  font-size: 12px;
+}
+
+.upload-tip {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.readonly {
+  color: var(--muted);
+  font-size: 12px;
 }
 </style>

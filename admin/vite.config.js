@@ -14,6 +14,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://localhost:3100', changeOrigin: true },
       '/static': { target: 'http://localhost:3100', changeOrigin: true },
+      '/uploads': { target: 'http://localhost:3100', changeOrigin: true },
     },
   },
 });

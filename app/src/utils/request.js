@@ -3,13 +3,14 @@
  * H5 走 vite 代理；App/小程序需配置完整地址。
  */
 
-// 后端地址：H5 用空串走代理，其他端需改成局域网/公网 IP
+// 非 H5 端通过 app/.env 的 VITE_API_BASE 指定正式 HTTPS 域名，未配时回退本地开发地址
+const ENV_BASE_URL = (import.meta.env && import.meta.env.VITE_API_BASE) || '';
 const BASE_URL = (() => {
   // #ifdef H5
-  return '';
+  return ENV_BASE_URL || '';
   // #endif
   // #ifndef H5
-  return 'http://localhost:3100';
+  return ENV_BASE_URL || 'http://localhost:3100';
   // #endif
 })();
 
@@ -118,7 +119,7 @@ export function request(options) {
       timeout: 15000,
       success: (res) => {
         const body = res.data;
-        if (res.statusCode === 401) {
+        if (res.statusCode === 401 && auth) {
           handleUnauthorized();
           reject(new Error(body?.error?.message || '登录已过期'));
           return;
@@ -129,7 +130,10 @@ export function request(options) {
         }
         const message = body?.error?.message || `请求失败(${res.statusCode})`;
         if (!silent) uni.showToast({ title: message, icon: 'none' });
-        reject(new Error(message));
+        const error = new Error(message);
+        error.code = body?.error?.code || 'REQUEST_FAILED';
+        error.status = res.statusCode;
+        reject(error);
       },
       fail: (err) => {
         if (!silent) uni.showToast({ title: '网络异常，请检查后重试', icon: 'none' });
@@ -151,7 +155,11 @@ export const api = {
   // 认证
   login: (data) => request({ url: '/api/auth/login', method: 'POST', data }),
   register: (data) => request({ url: '/api/auth/register', method: 'POST', data }),
+  sendCode: (data) => request({ url: '/api/auth/send-code', method: 'POST', data }),
+  loginByCode: (data) => request({ url: '/api/auth/login-code', method: 'POST', data }),
+  resetPassword: (data) => request({ url: '/api/auth/reset-password', method: 'POST', data }),
   wechatLogin: (data) => request({ url: '/api/auth/wechat', method: 'POST', data }),
+  bindWechat: (data) => request({ url: '/api/auth/wechat/bind', method: 'POST', data, auth: true }),
   getMe: () => request({ url: '/api/auth/me', auth: true }),
   updateMe: (data) => request({ url: '/api/auth/me', method: 'PATCH', data, auth: true }),
 
@@ -174,10 +182,18 @@ export const api = {
 
   // 订单
   getOrderPreview: () => request({ url: '/api/orders/preview', auth: true }),
+  previewOrder: (data = {}) =>
+    request({ url: '/api/orders/preview', method: 'POST', data, auth: true }),
   createOrder: (data) => request({ url: '/api/orders', method: 'POST', data, auth: true }),
   getOrders: (params = {}) => request({ url: '/api/orders', data: params, auth: true }),
   getOrder: (id) => request({ url: `/api/orders/${id}`, auth: true }),
   payOrder: (id) => request({ url: `/api/orders/${id}/pay`, method: 'POST', auth: true }),
+  createPayment: (id, data = {}) =>
+    request({ url: `/api/orders/${id}/payment`, method: 'POST', data, auth: true }),
+  requestRefund: (id, reason) =>
+    request({ url: `/api/orders/${id}/refund`, method: 'POST', data: { reason }, auth: true }),
+  withdrawRefund: (id) =>
+    request({ url: `/api/orders/${id}/refund/withdraw`, method: 'POST', auth: true }),
   cancelOrder: (id, reason) =>
     request({ url: `/api/orders/${id}/cancel`, method: 'POST', data: { reason }, auth: true }),
   completeOrder: (id) =>
