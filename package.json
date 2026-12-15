@@ -1,0 +1,35 @@
+{
+  "name": "water-sales-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "功能水互联网销售系统：App / 小程序 / 公众号 H5 / 网页 + Node.js 后端 + 运营后台",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix app install && npm --prefix admin install",
+    "seed": "node server/src/db/seed.js",
+    "reset": "node server/src/db/reset.js",
+    "start": "node server/src/server.js",
+    "dev:server": "node --watch server/src/server.js",
+    "dev:app": "npm --prefix app run dev:h5",
+    "dev:admin": "npm --prefix admin run dev",
+    "build:h5": "npm --prefix app run build:h5 && node scripts/publish-h5.mjs",
+    "build:mp": "npm --prefix app run build:mp-weixin",
+    "build:app": "npm --prefix app run build:app",
+    "build:admin": "npm --prefix admin run build",
+    "build:all": "npm run build:admin && npm run build:h5",
+    "test": "node scripts/smoke-test.mjs",
+    "assets": "node scripts/gen-assets.mjs"
+  },
+  "keywords": [
+    "功能水",
+    "电商",
+    "订阅配送",
+    "uni-app",
+    "nodejs",
+    "express",
+    "sqlite"
+  ],
+  "license": "UNLICENSED"
+}

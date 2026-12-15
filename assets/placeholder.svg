@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <rect width="400" height="400" fill="#f1f5f9"/>
+  <path d="M200 130c-26 0-46 20-46 46 0 34 46 78 46 78s46-44 46-78c0-26-20-46-46-46z"
+        fill="none" stroke="#94a3b8" stroke-width="8"/>
+  <text x="200" y="330" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="20" fill="#94a3b8">图片加载中</text>
+</svg>
