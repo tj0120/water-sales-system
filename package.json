@@ -1,8 +1,21 @@
 {
   "name": "water-sales-system",
   "version": "1.0.0",
-  "private": true,
   "description": "功能水互联网销售系统：App / 小程序 / 公众号 H5 / 网页 + Node.js 后端 + 运营后台",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tj0120/water-sales-system.git"
+  },
+  "author": "tj0120",
+  "keywords": [
+    "功能水",
+    "电商",
+    "订阅配送",
+    "uni-app",
+    "nodejs",
+    "express",
+    "sqlite"
+  ],
   "engines": {
     "node": ">=22.5.0"
   },
@@ -24,14 +37,5 @@
     "test:e2e": "node scripts/smoke-test.mjs && node scripts/feature-test.mjs",
     "assets": "node scripts/gen-assets.mjs"
   },
-  "keywords": [
-    "功能水",
-    "电商",
-    "订阅配送",
-    "uni-app",
-    "nodejs",
-    "express",
-    "sqlite"
-  ],
-  "license": "UNLICENSED"
+  "license": "MIT"
 }
